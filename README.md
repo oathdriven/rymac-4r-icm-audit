@@ -275,6 +275,6 @@ audit, written fresh here: a rule that lives only in a sentence, and an example 
 the rule printed beside the example.
 
 Built by RyMac, USMC Veteran, at [filesnfolders.com](https://filesnfolders.com).
-Come say hello in the free community: https://www.skool.com/buildmarketclose/about
+Come say hello in my community: https://www.skool.com/buildmarketclose/about
 
 MIT license: free to use, share and change.
