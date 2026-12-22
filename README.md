@@ -78,9 +78,26 @@ you install:
 
 The self-test builds a workspace full of planted mistakes and a clean workspace, then checks
 that every script catches the mistakes and stays quiet on the clean 1. You want to see
-every line held (`129 of 129 held` on this version).
+every line held (`130 of 130 held` on this version).
 
 ---
+
+## What changed in v1.6.1
+
+- **The key search holds on a Mac.** 1 line in `scripts/secrets.sh` used a form that a Mac refuses. That
+  line tells a real key apart from the letters inside a picture. It is written the plain way now, and the
+  self test fails if that form ever comes back.
+- **The word check uses your rules, not mine.** The audit was checking your files for words I don't use in
+  my own business. Now it reads the word rules in your workspace. If you don't have any, it skips that check
+  and says so.
+- **The key search is faster on a big folder.** It finds the files that hold a key shape first, then reads
+  only those.
+- **Saves on a branch nobody has open get caught.** A finished piece of work can sit there and never reach
+  your online copy.
+- **A toolkit update can't wipe its own marker.** The marker that says "this code is borrowed" can sit 1
+  folder up now.
+- The first 2 came from putting my audit beside another builder's version of it.
+- Self test: 130 of 130.
 
 ## What changed in v1.6.0
 

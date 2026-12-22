@@ -43,8 +43,12 @@ fi
 # drown the signal (a video app's build folder alone held 250,000 lines on the first run)
 # 2026-10-18 (fix 20 of an audit): a borrowed toolkit installed as a skill (39,246 lines) counted as the owner's own
 # checks and made a quiet 2 weeks read +38%. A folder holding a file named .4r-borrowed is set aside with all it holds.
+# A toolkit update wipes its own folder, marker and all (3 times by 12/17). So a marker can sit 1 folder up and name the
+# toolkit folders beside it, 1 a line. A marker that names no folder still sets aside the folder it sits in.
 (cd "$T" && find . \( -name .git -o -name node_modules \) -prune -o -type f -name .4r-borrowed -print 2>/dev/null \
-  | sed 's#^\./##; s#\.4r-borrowed$##') > "$W/borrowed"
+  | sed 's#^\./##; s#\.4r-borrowed$##' | while read -r d; do
+      k=0; while read -r f; do [ -n "$f" ] && [ -d "$d$f" ] && { echo "$d$f/"; k=1; }; done < "$d.4r-borrowed"
+      [ $k = 1 ] || echo "$d"; done) > "$W/borrowed"
 awk -v R="$W/rules" -v S="$W/skills" -v C="$W/checks" -v X="$W/aside" -v B="$W/borrowed" '
   BEGIN { nb = 0; while ((getline line < B) > 0) if (line != "") bp[++nb] = line }
   /(^|\/)node_modules\// { next }

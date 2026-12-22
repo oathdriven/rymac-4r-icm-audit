@@ -154,7 +154,11 @@ model by default. The report says which model each helper ran on.
    technical word gets explained in the same sentence. Numbers as digits.
 6. **Name what the audit could not see**: a folder too big to copy, a guard that needs a paid
    service, a job the workspace cannot do without a person.
-7. **Sweep every file the buyer receives for his voice laws, byte for byte**: "sold" in his voice (closed, never sold), em dashes, "whole", his personal email. 2026-09-30: "This is the shape my $30,000 offer sold on." survived 4 audits of a paid zip. His words: "I THOUGHT YOU AUDITED THAT FUCKING FILE 4 TIMES?" A voice law broken in a paid file is a finding with its file and line.
+7. **Sweep every file that leaves the workspace against the OWNER'S OWN word rules.** Look for them in the
+   target: the entry files, a voice or style file, a banned word list, a voice check script. Every outgoing
+   file that breaks 1 of them is a finding with its file and line, read byte for byte, paid files first. No
+   word rules in the target means this rule finds nothing, and the report says so in 1 line. Never bring in a
+   word rule from another workspace, from this audit's author or from a skill the owner does not use.
 8. **Never fix during the audit.** Fixes come after the report, in the fix pass, followed by
    a re-audit so each change is measured. The re-audit replays the saved tests and plants
    nothing new. When the saved tests all hold and the stranger got stuck 0 times, the report

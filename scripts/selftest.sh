@@ -332,6 +332,11 @@ out="$(bash "$PL" check "$P6" 2026-01-01 2>&1)"; rc=$?
 expect_exit "tests planted off the list fail" "$rc" 1
 expect_has  "the check says more files than the list explains" "$out" "MORE FILES THAN THE LIST EXPLAINS"
 
+# ---------- MAC ----------
+# 2026-12-21: 2 forms that run on Windows and Linux and fail on a Mac got into secrets.sh. Neither may come back.
+macbad="$(grep -nE 'sed [^#]*[^$]\{[a-z;]*[a-z]\}|grep -[A-Za-z]*[ZP][A-Za-z]* |sed -i |readlink -f|mapfile|readarray|declare -A' "$HERE"/*.sh | grep -vE '/selftest\.sh:|^[^:]*:[0-9]+:[[:space:]]*#' | cut -c1-160)"
+[ -z "$macbad" ] && ok "no script uses a form a Mac refuses" || bad "a script uses a form a Mac refuses: $macbad"
+
 echo
 if [ "$fails" -eq 0 ]; then echo "selftest: $n of $n held. Every script fires on the mistake and stays quiet on the clean case."; exit 0; fi
 echo "selftest: $fails of $n WRONG. Do not trust the audit until this passes."; exit 1

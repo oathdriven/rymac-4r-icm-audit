@@ -65,8 +65,15 @@ while IFS= read -r g; do
       fi
     fi
   fi
+  # a finished fix can sit on a branch nobody has open (2026-12-17: 5 saves did, and this check said clean)
+  other=0
+  if [ -n "$(git -C "$R" remote 2>/dev/null)" ]; then
+    other=$(git -C "$R" log --branches --not HEAD --remotes --format=%h 2>/dev/null | wc -l | tr -d ' ')
+    [ "$other" != "0" ] && risk=1
+  fi
   [ "$unsaved" != "0" ] && risk=1
   printf '%s/\n  parent   %s\n  unsaved  %s changes\n  unpushed %s\n' "$rel" "$view" "$unsaved" "$unpushed"
+  [ "$other" != "0" ] && printf '  unsent   %s saves on a branch that is not open, never sent to the online copy\n' "$other"
   [ -n "$behind" ] && printf '  behind   %s\n' "$behind"
 done < <(find "$T" -mindepth 2 -maxdepth 5 -name .git -not -path '*/node_modules/*' 2>/dev/null | sort)
 

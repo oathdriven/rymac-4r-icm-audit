@@ -35,6 +35,16 @@ phone app token (Twilio)|(SK[0-9a-fA-F]{32}|AUTH_TOKEN["[:space:]]*[=:]["[:space
 named secret in a file|(_TOKEN|_SECRET|_API_KEY|_PASSWORD)["[:space:]]*[=:]["[:space:]]*[A-Za-z0-9_-]{24,}
 private key block|-----BEGIN [A-Z ]*PRIVATE KEY-----'
 
+# 1 pass finds the files that hold any key shape, then only those files are read kind by kind. The saved file list is
+# read 1 time. 2026-12-17: 12 passes over a 4 GB folder never finished in 30 minutes.
+# Mac safe on purpose: --null, never -Z (a Mac reads -Z as "unzip first"), and no {p;q} in sed (a Mac refuses that).
+export LC_ALL=C
+W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
+printf '%s\n' "$KINDS" | cut -d'|' -f2- > "$W/shapes"
+grep -rIlE --null --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=dist --exclude-dir=build -f "$W/shapes" "$T" > "$W/files" 2>/dev/null
+: > "$W/saved"; [ "$is_repo" -eq 1 ] && git -C "$T" -c core.quotePath=false ls-files > "$W/saved" 2>/dev/null
+is_saved() { grep -qxF -- "$1" "$W/saved"; }
+
 hits=0; savedhits=0; fakes=0; packed=0
 while IFS='|' read -r kind rx; do
   [ -z "$kind" ] && continue
@@ -48,17 +58,17 @@ while IFS='|' read -r kind rx; do
     # a match inside a picture packed into a page (a data: address, or a run of 100+ base64 letters
     # right before or after the match) is the picture's own letters, not a key: counted, never listed
     v="${val:0:16}"
-    if sed -n "${ln}{p;q}" "$file" | grep -qE "(data:[^,]{0,80};base64,[A-Za-z0-9+/=]*|[A-Za-z0-9+/]{100})$v"; then
+    if sed -n "${ln}p;${ln}q" "$file" | grep -qE "(data:[^,]{0,80};base64,[A-Za-z0-9+/=]*|[A-Za-z0-9+/]{100})$v"; then
       packed=$((packed + 1)); continue
     fi
     saved=""
     if [ "$is_repo" -eq 1 ]; then
-      if git -C "$T" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then saved="  SAVED IN THE HISTORY"; else saved="  on disk only"; fi
+      if is_saved "$rel"; then saved="  SAVED IN THE HISTORY"; else saved="  on disk only"; fi
     fi
     case "$saved" in *SAVED*) savedhits=$((savedhits + 1)) ;; esac
     printf '  key     %s:%s  %s  %s...%s\n' "$rel" "$ln" "$kind" "${val:0:6}" "$saved"
     hits=$((hits + 1))
-  done < <(grep -rInoE --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=dist --exclude-dir=build "$rx" "$T" 2>/dev/null)
+  done < <([ -s "$W/files" ] && xargs -0 grep -HInoE -e "$rx" < "$W/files" 2>/dev/null)
 done <<< "$KINDS"
 echo "KEYS    $hits key shaped strings found, $savedhits of them SAVED IN THE HISTORY (build output folders .next, dist and build skipped; $fakes values that name themselves test fakes left out; $packed matches inside a picture packed into a page left out)"
 
