@@ -74,7 +74,7 @@ model by default. The report says which model each helper ran on.
    The copy step also writes the **snapshot list**, `<scratch>-snapshot.tsv`: 1 line per file
    with its fingerprint (SHA-256, a code built from the file's exact bytes), marked IN or
    LEFT OUT, and every LEFT OUT line carries its reason (over the size limit, or the git ignore
-   rule that matched). Anybody can re-check the list on their own machine:
+   rule that matched). A link (a shortcut to another place) is marked LINK. Anybody can re-check the list on their own machine:
    `bash scripts/verify-snapshot.sh <folder> <scratch>-snapshot.tsv`. Run that check once on
    the copy (add the word `in`) before layer 2 and put its VERIFY line in the report.
    **A left out file the map names is NEEDED.** The copy step checks every file over the size

@@ -139,6 +139,33 @@ mv "$W/a.keep" "$W/scratch-small/docs/a.md"
 printf '# empty\n' > "$W/empty-snapshot.tsv"
 out="$(bash "$HERE/verify-snapshot.sh" "$W/scratch-small" "$W/empty-snapshot.tsv" 2>&1)"; rc=$?
 expect_exit "verify-snapshot refuses a list with no fingerprints (0 of 0 is not a pass)" "$rc" 2
+# 2026-12-31: an empty folder passed with 0 matching, and a file that broke during the copy passed too
+mkdir -p "$W/nothing-here"
+out="$(bash "$HERE/verify-snapshot.sh" "$W/nothing-here" "$SNAP" in 2>&1)"; rc=$?
+expect_exit "verify-snapshot fires on an empty folder" "$rc" 1
+expect_has  "verify-snapshot counts every file as missing in an empty folder" "$out" "MISSING  CLAUDE.md"
+mkdir -p "$W/shim"; real_tar="$(command -v tar)"
+printf '#!/usr/bin/env bash\n"%s" "$@"; rc=$?\ncase "$1" in -x*) [ -n "${BREAK:-}" ] && { [ "$BREAK" = cut ] && : > docs/a.md || rm -f docs/a.md; } ;; esac\nexit $rc\n' "$real_tar" > "$W/shim/tar"; chmod +x "$W/shim/tar"
+for how in cut lost; do
+  BREAK=$how PATH="$W/shim:$PATH" bash "$HERE/copy-target.sh" "$B" "$W/broke-$how" > /dev/null 2>&1
+  out="$(bash "$HERE/verify-snapshot.sh" "$W/broke-$how" "$W/broke-$how-snapshot.tsv" in 2>&1)"; rc=$?
+  expect_exit "verify-snapshot fires on a file $how during the copy" "$rc" 1
+  expect_has  "verify-snapshot names the file $how during the copy" "$out" "docs/a.md"
+done
+# a project inside the project, and a link that points outside: a good copy never fails over either
+N="$W/nest"; mkdir -p "$N/inner/deep"; printf 'x\n' > "$W/outside.md"
+(cd "$N" && git init -q . && printf 'map\n' > CLAUDE.md && cd inner && git init -q . && printf 'd\n' > draft.md && printf 'z\n' > deep/z.md)
+(cd "$N" && MSYS=winsymlinks:sys ln -s ../outside.md link.md 2>/dev/null)
+out="$(bash "$HERE/copy-target.sh" "$N" "$W/nest-copy" 2>&1)"; rc=$?
+expect_exit "copy-target copies a project that holds another project" "$rc" 0
+expect_has  "snapshot list fingerprints a file deep in the inner project" "$(grep '^IN' "$W/nest-copy-snapshot.tsv")" "inner/deep/z.md"
+[ -e "$W/nest-copy/inner/.git" ] && bad "copy-target kept the inner save history out" || ok "copy-target kept the inner save history out"
+bash "$HERE/verify-snapshot.sh" "$W/nest-copy" "$W/nest-copy-snapshot.tsv" in > /dev/null 2>&1; expect_exit "verify-snapshot passes that copy" "$?" 0
+if [ -L "$N/link.md" ]; then
+  expect_has "snapshot list names a link as a link" "$(grep '^LINK' "$W/nest-copy-snapshot.tsv")" "link.md"
+  printf 'link.md\nCLAUDE.md\n' > "$W/nest-opened.txt"
+  expect_has "examined counts an opened link" "$(bash "$HERE/examined.sh" "$W/nest-copy-snapshot.tsv" "$W/nest-opened.txt" 2>&1)" "EXAMINED 2 files opened"
+else ok "no links on this computer, link test skipped"; ok "no links on this computer, opened link test skipped"; fi
 # a git folder: an ignore rule gets 1 line with the rule, never every file inside
 G="$W/gitted"; mkdir -p "$G/keep" "$G/vendor/deep"
 printf 'vendor/\n' > "$G/.gitignore"; printf 'k\n' > "$G/keep/k.md"; printf 'v\n' > "$G/vendor/deep/v1.js"; printf 'v\n' > "$G/vendor/deep/v2.js"

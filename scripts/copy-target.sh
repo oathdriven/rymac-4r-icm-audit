@@ -9,7 +9,7 @@
 # The target's own .claude settings come along so its hooks can be tested.
 #
 # Refuses a scratch folder inside the target: the audit never writes into what it measures.
-# Exit 0 = copied. Exit 2 = bad arguments.
+# Exit 0 = copied. Exit 1 = a listed file gave no fingerprint. Exit 2 = bad arguments.
 
 set -u
 # 2026-10-07 (a member found it): a plain "git status" rewrites .git/index and can
@@ -35,6 +35,16 @@ else
   src="all files"
 fi
 for extra in .claude/settings.json .claude/settings.local.json; do [ -f "$T/$extra" ] && echo "$extra" >> "$list.all"; done
+
+# 2026-12-31: git lists a project inside the project as 1 folder name. A folder has no fingerprint, so list the files inside.
+# A link (a shortcut to another place) has no bytes of its own. Links come along as links and get a LINK line.
+: > "$list.links"
+while IFS= read -r f; do
+  if [ -L "$T/$f" ]; then printf '%s\n' "$f" >> "$list.links"; printf '%s\n' "$f"
+  elif [ -d "$T/$f" ]; then (cd "$T" && find "${f%/}" \( -name .git -o -name node_modules \) -prune -o -type f -print)
+  else printf '%s\n' "$f"; fi
+done < "$list.all" > "$list.exp"
+mv "$list.exp" "$list.all"
 
 # 1 pass of du over every listed file (portable on Linux, macOS and Git Bash), then keep the small ones
 (cd "$T" && tr '\n' '\0' < "$list.all" | xargs -0 du -k 2>/dev/null) > "$list.du"
@@ -77,14 +87,18 @@ big=$(wc -l < "$left" | tr -d ' ')
 # The list sits beside the copy, like the left out list. verify-snapshot.sh re-checks every fingerprint.
 if command -v sha256sum >/dev/null 2>&1; then HASH="sha256sum"; else HASH="shasum -a 256"; fi
 snap="$D-snapshot.tsv"
+# 2026-12-31: fingerprint the ORIGINALS, never the copy. A copy checked against itself always passes, even when a file came over broken or not at all.
+sort -u "$list.links" > "$list.ls"; comm -23 "$list.s" "$list.ls" > "$list.h"
 {
   printf '# 4R snapshot list. target: %s  copy: %s  made: %s\n' "$T" "$D" "$(date '+%Y-%m-%d %H:%M %Z')"
   printf '# status\treason\tKB\tsha256\tpath\n'
-  # IN: fingerprint the copy's bytes, which are the target's bytes at copy time
-  (cd "$D" && tr '\n' '\0' < "$list.s" | xargs -0 $HASH 2>/dev/null) \
+  # IN: the original file's fingerprint, so verify-snapshot.sh proves the copy against the real workspace
+  (cd "$T" && tr '\n' '\0' < "$list.h" | xargs -0 $HASH 2>/dev/null) \
     | awk -v dufile="$list.du" -v needfile="$list.need" 'BEGIN { while ((getline l < dufile) > 0) { i = index(l, "\t"); kb[substr(l, i + 1)] = substr(l, 1, i - 1) }
           while ((getline l < needfile) > 0) { split(l, c, "\t"); if (c[1] == "BROUGHT") need[c[3]] = c[4] } }
         { if (substr($0, 1, 1) == sprintf("%c", 92)) $0 = substr($0, 2); h = substr($0, 1, 64); f = substr($0, 67); r = (f in need) ? "copied, over the limit, named in " need[f] : "copied"; printf "IN\t%s\t%s\t%s\t%s\n", r, kb[f], h, f }'
+  # LINK: copied as a link, nothing to fingerprint
+  awk '{ printf "LINK\tcopied as a link, no bytes of its own\t-\t-\t%s\n", $0 }' "$list.ls"
   # LEFT OUT for size: fingerprint the target's bytes, read only
   while IFS="$(printf '\t')" read -r kb f; do
     h="$($HASH "$T/$f" 2>/dev/null | tr -d '\134' | cut -c1-64)"
@@ -108,7 +122,7 @@ snap="$D-snapshot.tsv"
       | while IFS= read -r f; do printf 'LEFT OUT\t.git or node_modules, never copied\t-\t-\t%s/\n' "$f"; done
   fi
 } > "$snap"
-nin=$(grep -c '^IN' "$snap"); nig=$(grep -c 'git ignores this path\|never copied' "$snap")
+nwant=$(wc -l < "$list.h" | tr -d ' '); nin=$(grep -c '^IN' "$snap"); nig=$(grep -c 'git ignores this path\|never copied' "$snap")
 echo "COPY    $copied files copied from the target's $src into $D"
 nb=$(grep -c '^BROUGHT' "$list.need"); nt=$(grep -c '^TOO BIG' "$list.need")
 if [ "$nt" -gt 0 ]; then
@@ -119,7 +133,7 @@ if [ "$nb" -gt 0 ]; then
   echo "NEEDED  $nb files over ${MAXKB} KB came along anyway, because your map names them (up to ${NEEDKB} KB):"
   awk -F'\t' '$1 == "BROUGHT" { printf "NEEDED  brought along  %s KB  %s  (named in %s)\n", $2, $3, $4 }' "$list.need"
 fi
-rm -f "$list" "$list.all" "$list.u" "$list.s" "$list.ig" "$list.du" "$list.need"
+rm -f "$list" "$list.links" "$list.ls" "$list.h" "$list.all" "$list.u" "$list.s" "$list.ig" "$list.du" "$list.need"
 echo "        $big files over ${MAXKB} KB left out"
 if [ "$big" -gt 0 ]; then
   head -n 100 "$left" | while IFS= read -r l; do echo "LEFT OUT  $l"; done
@@ -129,4 +143,5 @@ fi
 echo "SNAPSHOT $nin files IN with a fingerprint, $big LEFT OUT for size, $nig LEFT OUT by an ignore rule"
 echo "        the snapshot list: $snap"
 echo "        check the list any time: bash verify-snapshot.sh <the folder> $snap"
+if [ "$nin" -ne "$nwant" ]; then echo "NOT PROVEN  $((nwant - nin)) of $nwant files gave no fingerprint, so this copy is not proven"; exit 1; fi
 exit 0

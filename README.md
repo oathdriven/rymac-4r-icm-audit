@@ -78,9 +78,20 @@ you install:
 
 The self-test builds a workspace full of planted mistakes and a clean workspace, then checks
 that every script catches the mistakes and stays quiet on the clean 1. You want to see
-every line held (`130 of 130 held` on this version).
+every line held (`142 of 142 held` on this version).
 
 ---
+
+## What changed in v1.6.2
+
+- **A copy with files missing can't pass.** The audit works on a copy of your folder, and a check says if
+  the copy is good. That check used to pass an empty folder. It also missed a file that got lost or cut short
+  on the way over. Now every file in the copy has to match your original. If 1 doesn't, the check fails and
+  names the file.
+- **A project inside your project gets checked too.** The files in there came along in the copy, but they had
+  no fingerprint, so nobody could prove them. Every one of them gets a fingerprint now.
+- **A link gets named.** A link is a shortcut that points to another place. The snapshot list marks it LINK.
+- Self test: 142 of 142.
 
 ## What changed in v1.6.1
 

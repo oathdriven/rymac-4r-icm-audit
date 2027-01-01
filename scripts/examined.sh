@@ -24,11 +24,11 @@ for f in "$@"; do [ -f "$f" ] || { echo "examined: no opened list at $f"; exit 2
 out="${S%-snapshot.tsv}-examined.tsv"
 cat "$@" | tr -d '\r' | sed 's#^\./##; s#^[[:space:]]*##; s#[[:space:]]*$##' | grep -v '^$' | awk '!seen[$0]++' \
   | awk -F'\t' -v snap="$S" 'BEGIN {
-        while ((getline l < snap) > 0) { if (l ~ /^#/) continue; n = split(l, c, "\t"); st[c[5]] = c[1]; why[c[5]] = c[2]; h[c[5]] = c[4]; if (c[1] == "IN") total++ }
+        while ((getline l < snap) > 0) { if (l ~ /^#/) continue; n = split(l, c, "\t"); st[c[5]] = c[1]; why[c[5]] = c[2]; h[c[5]] = c[4]; if (c[1] == "IN" || c[1] == "LINK") total++ }
         print "# 4R examined list. order\tstatus\tsha256 or reason\tpath"
       }
       { o++
-        if (st[$0] == "IN") { ex++; printf "%d\tEXAMINED\t%s\t%s\n", o, h[$0], $0 }
+        if (st[$0] == "IN" || st[$0] == "LINK") { ex++; printf "%d\tEXAMINED\t%s\t%s\n", o, h[$0], $0 }
         else if (st[$0] == "LEFT OUT") { wa++; printf "%d\tWANTED\tleft out: %s\t%s\n", o, why[$0], $0 }
         else { un++; printf "%d\tUNKNOWN\tnot on the snapshot list\t%s\n", o, $0 } }
       END { printf "# COUNTS\t%d\t%d\t%d\t%d\n", ex, total, wa, un }' > "$out"
